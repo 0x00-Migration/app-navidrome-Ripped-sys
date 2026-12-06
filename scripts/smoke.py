@@ -19,11 +19,13 @@ with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     music = root / "Music"
     music.mkdir()
+    packaged = "--packaged" in sys.argv
+    ffmpeg = ".acde/backend/runtime/ffmpeg" if packaged else "runtime/ffmpeg"
     for index, frequency in enumerate((440, 660), 1):
-        subprocess.run(["runtime/ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
+        subprocess.run([ffmpeg, "-loglevel", "error", "-f", "lavfi", "-i",
                         f"sine=frequency={frequency}:duration=2", "-metadata", "artist=Test Artist",
                         "-metadata", "album=Test Album", "-metadata", f"title=Tone {index}",
-                        str(music / f"{index}.flac")], check=True)
+                        str(music / f"{index}.mp3")], check=True)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -31,7 +33,6 @@ with tempfile.TemporaryDirectory() as folder:
     password = secrets.token_hex(20)
     env = dict(os.environ, PORT=str(port), ND_DATAFOLDER=str(root / "data"), ND_MUSICFOLDER=str(music),
                ND_ENABLEEXTERNALSERVICES="false")
-    packaged = "--packaged" in sys.argv
     desktop_socket = packaged and "--loopback" not in sys.argv
     if desktop_socket:
         sockets = root / "sockets"
@@ -104,7 +105,9 @@ with tempfile.TemporaryDirectory() as folder:
         assert len(set(ids)) == 2
         for track in tracks:
             audio = api("stream", id=track["id"], format="raw")
-            assert audio == (music / (track["title"].split()[-1] + ".flac")).read_bytes()
+            assert audio == (music / (track["title"].split()[-1] + ".mp3")).read_bytes()
+            subprocess.run([ffmpeg, "-v", "error", "-xerror", "-f", "mp3", "-i", "pipe:0",
+                            "-f", "null", "-"], input=audio, check=True)
         playlist = api("createPlaylist", name="Test Playlist", songId=ids)["playlist"]["id"]
         process.terminate()
         process.wait(timeout=15)
