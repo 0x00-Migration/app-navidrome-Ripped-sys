@@ -1,5 +1,7 @@
 """Run from the repository root after preparing runtime/. Requires Python 3 and Bun or Node 24."""
+from contextlib import closing, contextmanager
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -7,6 +9,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.parse import urlencode
@@ -26,16 +29,46 @@ with tempfile.TemporaryDirectory() as folder:
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
     password = secrets.token_hex(20)
-    env = dict(os.environ, PORT=str(port), ND_DATAFOLDER=str(root / "data"), ND_MUSICFOLDER=str(music))
+    env = dict(os.environ, PORT=str(port), ND_DATAFOLDER=str(root / "data"), ND_MUSICFOLDER=str(music),
+               ND_ENABLEEXTERNALSERVICES="false")
+    packaged = "--packaged" in sys.argv
+    desktop_socket = packaged and "--loopback" not in sys.argv
+    if desktop_socket:
+        sockets = root / "sockets"
+        sockets.mkdir()
+        env.update(ACDE_APP_SOCKETS=str(sockets), ACDE_APP_DATA=env.pop("ND_DATAFOLDER"))
+
+    @contextmanager
+    def send(request, timeout):
+        if not desktop_socket:
+            with urlopen(request, timeout=timeout) as response:
+                yield response
+            return
+        if isinstance(request, str):
+            request = Request(request)
+        with closing(http.client.HTTPConnection("localhost", timeout=timeout)) as conn:
+            conn.sock = socket.socket(socket.AF_UNIX)
+            conn.sock.settimeout(timeout)
+            conn.sock.connect(str(sockets / f"{port}.sock"))
+            conn.request(request.get_method(), request.selector, request.data, dict(request.header_items()))
+            with conn.getresponse() as response:
+                if response.status >= 400:
+                    raise RuntimeError(f"{request.get_method()} returned {response.status}")
+                yield response
+
     def start():
+        if packaged:
+            return subprocess.Popen(["bun", "--preload", "./acde-listen.js", "server.js"],
+                                    cwd=".acde/backend", env=env)
         return subprocess.Popen([shutil.which("bun") or "node", "server.ts"], env=env)
     def ready(process):
         for _ in range(100):
             if process.poll() is not None:
                 raise RuntimeError("backend exited")
             try:
-                if b"<html" in urlopen(base, timeout=3).read().lower():
-                    return
+                with send(base + "/app/", timeout=3) as response:
+                    if b"<html" in response.read().lower():
+                        return
             except OSError:
                 pass
             time.sleep(.2)
@@ -44,7 +77,7 @@ with tempfile.TemporaryDirectory() as folder:
         salt = secrets.token_hex(8)
         token = hashlib.md5((password + salt).encode()).hexdigest()
         query = urlencode(dict(u="tester", t=token, s=salt, v="1.16.1", c="smoke", f="json", **params), doseq=True)
-        with urlopen(f"{base}/rest/{method}?{query}", timeout=10) as response:
+        with send(f"{base}/rest/{method}?{query}", timeout=10) as response:
             if method == "stream":
                 return response.read()
             result = json.load(response)["subsonic-response"]
@@ -55,7 +88,7 @@ with tempfile.TemporaryDirectory() as folder:
         ready(process)
         request = Request(base + "/auth/createAdmin", json.dumps(dict(username="tester", password=password)).encode(),
                           {"Content-Type": "application/json"})
-        with urlopen(request, timeout=10) as response:
+        with send(request, timeout=10) as response:
             assert response.status == 200
         api("startScan")
         for _ in range(100):

@@ -16,7 +16,7 @@ env:
   # Star Hunter uses acdev 1.2.3: the app backend (server.ts) runs on Bun.
   # When changing it, run `acdev sdk update` with that acdev so .acde-sdk/ matches.
   ACDEV_VERSION: 1.2.3
-  ACDEV_DIST: https://dl.0x00.community/agentcomputer/acdev
+  ACDEV_DIST: https://pkgs.dopame.ai/acdev
 
 jobs:
   check:
@@ -36,6 +36,7 @@ jobs:
       - run: ./scripts/prepare-runtime.sh
       - run: acdev check --platform linux
       - run: acdev build
+      - run: python3 scripts/smoke.py --packaged
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ github.sha }}
