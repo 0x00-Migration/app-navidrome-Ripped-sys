@@ -4,17 +4,17 @@
 
 把音乐放进 `~/Music`，从 Dopame 启动器打开 Navidrome，就可以按歌手和专辑浏览本地收藏、播放歌曲、切换曲目并保存歌单。安装包包含音乐服务器和 FFmpeg，无需另行部署服务。
 
-[下载比赛构建](https://github.com/0x00-Migration/app-navidrome-Ripped-sys/actions/runs/47638012602#artifacts) · [安装步骤](#快速安装) · [源码构建](#源码构建) · [验证范围](#验证范围)
+[下载比赛构建](https://github.com/0x00-Migration/app-navidrome-Ripped-sys/actions/runs/48052075912#artifacts) · [安装步骤](#快速安装) · [源码构建](#源码构建) · [验证范围](#验证范围)
 
 ## 快速安装
 
-适用于 Linux x86_64 的 Dopame OS。以下步骤对应[比赛版本 24525e1](https://github.com/0x00-Migration/app-navidrome-Ripped-sys/tree/24525e129b66308368ee837c3baee0f872081beb)。干净系统上的完整安装流程仍待实机验证。
+适用于 Linux x86_64 的 Dopame OS。以下步骤对应[CES 版本 7a0556d](https://github.com/0x00-Migration/app-navidrome-Ripped-sys/tree/7a0556d00fec8dd7f13b4e93b313978ba56e0890)。干净系统上的完整安装流程仍待实机验证。
 
-1. 在 [GitHub Actions 第 2 次构建](https://github.com/0x00-Migration/app-navidrome-Ripped-sys/actions/runs/47638012602) 的 **Artifacts** 区下载 `package-24525e129b66308368ee837c3baee0f872081beb` 并解压。找到同时包含 `package.json`、`backend/` 和 `web/` 的目录。
+1. 在 [GitHub Actions CES 构建 #6](https://github.com/0x00-Migration/app-navidrome-Ripped-sys/actions/runs/48052075912) 的 **Artifacts** 区下载 `package-7a0556d00fec8dd7f13b4e93b313978ba56e0890` 并解压。找到同时包含 `package.json`、`backend/` 和 `web/` 的目录。
 2. 将该目录的**内容**放入当前用户的 `$XDG_DATA_HOME/acde/packages/navidrome/`。未设置 `XDG_DATA_HOME` 时使用 `~/.local/share/acde/packages/navidrome/`。完成后，`package.json` 应直接位于 `navidrome/` 下。
 3. ZIP 解压后，从上述安装目录运行 `chmod u+x backend/runtime/navidrome backend/runtime/ffmpeg`，确保两个 Linux 程序具有执行权限。打开 Dopame 的应用启动器，选择 **Navidrome**。
 
-**找不到下载文件？** 请先登录 GitHub。该工作流的构建产物保留 30 天。若已过期，可按下方步骤从源码构建，使用生成的 `.acde/` 目录完成安装。
+**找不到下载文件？** 请先登录 GitHub。该工作流的构建产物保留 30 天。若已过期，请检出 CES 提交 `7a0556d00fec8dd7f13b4e93b313978ba56e0890`，使用下方所述 CES 工具链从源码构建。下方旧版复现命令仅用于历史版本。构建后，使用生成的 `.acde/` 目录完成安装。
 
 ## 首次使用与验收
 
